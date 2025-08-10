@@ -1,0 +1,4 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root{--bg:#0b0b0d;--fg:#f5f6f7}html,body{height:100%;background:var(--bg);color:var(--fg)}.container{max-width:72rem;margin:0 auto;padding:1rem}.card{background:rgba(24,24,27,.6);border:1px solid #27272a;border-radius:.75rem;padding:1rem}.btn{display:inline-flex;align-items:center;justify-content:center;border-radius:.5rem;padding:.5rem 1rem;font-weight:600}.btn-primary{background:#fff;color:#000}.input{width:100%;background:#18181b;border:1px solid #27272a;border-radius:.5rem;padding:.625rem .75rem;outline:0}img{border-radius:.5rem}
