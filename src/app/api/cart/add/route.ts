@@ -1,1 +1,39 @@
-import { NextResponse } from 'next/server'; import { prisma } from '@/src/lib/prisma'; import { readUserIdFromCookie } from '@/src/lib/auth'; import { randomBytes } from 'crypto'; async function ensureSid(req:Request, res:any){ const h=req.headers.get('cookie')||''; const m=h.match(/(?:^|; )sid=([^;]+)/); let sid=m?decodeURIComponent(m[1]):null; if(!sid){ sid=randomBytes(16).toString('hex'); res.cookies.set('sid', sid, { httpOnly:true, secure:true, sameSite:'lax', path:'/', maxAge:60*60*24*30 }); } const uid= await readUserIdFromCookie(h); return {sid, uid}; } export async function POST(req:Request){ const res= NextResponse.json({ok:true}); const { productId, qty }= await req.json(); const q= Math.max(1, Number(qty||1)); const {sid,uid}= await ensureSid(req,res); let cart= await prisma.cart.findFirst({ where: uid? { userId: uid } : { sessionId: sid! } }); if(!cart){ cart= await prisma.cart.create({ data: uid? { userId: uid } : { sessionId: sid! } }); } const existing= await prisma.cartItem.findUnique({ where:{ cartId_productId: { cartId: cart.id, productId: Number(productId) } } }); if(existing){ await prisma.cartItem.update({ where:{ id: existing.id }, data:{ qty: existing.qty + q } }); } else { await prisma.cartItem.create({ data:{ cartId: cart.id, productId: Number(productId), qty: q } }); } return res; }
+import { NextResponse } from "next/server";
+import { prisma } from "@/src/lib/prisma";
+import { readUserIdFromCookie } from "@/src/lib/auth";
+import { randomBytes } from "crypto";
+
+async function ensureSession(req: Request, res: NextResponse) {
+  const h = req.headers.get("cookie") || "";
+  const m = h.match(/(?:^|; )sid=([^;]+)/);
+  let sid = m ? decodeURIComponent(m[1]) : null;
+
+  if (!sid) {
+    sid = randomBytes(16).toString("hex");
+    const isProd = process.env.NODE_ENV === "production";
+    res.cookies.set("sid", sid, {
+      httpOnly: true,
+      secure: isProd, // secure seulement en prod
+      sameSite: "lax",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+
+  const uid = await readUserIdFromCookie(h);
+  return { sid, uid };
+}
+
+export async function POST(req: Request) {
+  const res = NextResponse.json({ ok: true });
+  const { sid, uid } = await ensureSession(req, res);
+
+  const body = await req.json();
+  const variantId = Number(body?.variantId);
+  const qty = Math.max(1, Number(body?.qty || 1));
+
+  if (!Number.isFinite(variantId) || variantId <= 0) {
+    return NextResponse.json({ error: "variantId invalide" }, { status: 400 });
+  }
+
+  let cart = await prisma.cart.findFirst({ where: uid ? { userId: uid } : { se
